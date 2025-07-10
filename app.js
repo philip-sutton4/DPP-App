@@ -1,9 +1,12 @@
 const express = require("express");
+const database = require('./config/database');
 const uploadRoutes = require('./routes/uploads');
 const downloadRoutes = require('./routes/downloads');
+const downloadProducts = require('./routes/products');
 const cors = require('cors');
 
 const app = express();
+database.connect();
 const port = 3000;
 app.use(cors());
 app.use(cors({
@@ -14,6 +17,7 @@ app.use(cors({
 
 app.use('/uploads', uploadRoutes);
 app.use('/downloads', downloadRoutes);
+app.use('/products', downloadProducts);
 
 app.get("/", (req, res) => {
   res.send("Hello World!");
