@@ -1,5 +1,6 @@
 const express = require("express");
 const uploadRoutes = require('./routes/uploads');
+const downloadRoutes = require('./routes/downloads');
 const cors = require('cors');
 
 const app = express();
@@ -12,6 +13,7 @@ app.use(cors({
   }));
 
 app.use('/uploads', uploadRoutes);
+app.use('/downloads', downloadRoutes);
 
 app.get("/", (req, res) => {
   res.send("Hello World!");

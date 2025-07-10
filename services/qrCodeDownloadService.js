@@ -1,5 +1,6 @@
 const path = require('path');
 const fs = require('fs');
+const archiver = require('archiver');
 
 const codesDir = path.resolve(__dirname, '../codes');
 
@@ -12,7 +13,24 @@ function qrCodeExists(gtin) {
   return fs.existsSync(filePath);
 }
 
+// New service function to handle ZIP creation
+function createZipForGTINs(gtins) {
+  const archive = archiver('zip', { zlib: { level: 9 } });
+  
+  const validGTINs = gtins.filter(gtin => qrCodeExists(gtin));  // Filter valid GTINs
+  
+  validGTINs.forEach(gtin => {
+    const filePath = getQRCodePath(gtin);
+    archive.file(filePath, { name: `${gtin}.svg` });
+  });
+  
+  archive.finalize();  // Finalize the zip creation
+  
+  return archive;
+}
+
 module.exports = {
   getQRCodePath,
-  qrCodeExists
+  qrCodeExists,
+  createZipForGTINs  // Expose the new method
 };
