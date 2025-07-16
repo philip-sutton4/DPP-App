@@ -1,11 +1,13 @@
 const express = require("express");
 const database = require('./config/database');
+const auth = require('./routes/auth');
 const uploadRoutes = require('./routes/uploads');
 const downloadRoutes = require('./routes/downloads');
 const downloadProducts = require('./routes/products');
 const cors = require('cors');
 
 const app = express();
+app.use(express.json());
 database.connect();
 const port = 3000;
 app.use(cors());
@@ -15,6 +17,7 @@ app.use(cors({
     allowedHeaders: ['Content-Type', 'Authorization']
   }));
 
+app.use('/auth', auth);
 app.use('/uploads', uploadRoutes);
 app.use('/downloads', downloadRoutes);
 app.use('/products', downloadProducts);
