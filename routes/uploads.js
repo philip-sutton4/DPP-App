@@ -10,11 +10,15 @@ router.post('/csv', upload.single('csvFile'), async (req, res) => {
   }
   try {
     const result = await processCsv(req.file.path);
-    res.send({
+    res.json({
       message: 'CSV file uploaded and QR codes generated successfully.',
       filename: req.file.filename,
       path: req.file.path,
-      qrCodesSaved: result.total
+      qrCodesSaved: {
+        total: result.total,
+        skipped: result.skipped,
+        skippedGtins: result.skippedGtins
+      }
     });
   } catch (err) {
     console.error('QR generation error:', err);

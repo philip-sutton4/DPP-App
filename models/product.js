@@ -12,8 +12,7 @@ const ProductSchema = new Schema ({
     },
     batchNumber: {
         type: String,
-        required: true,
-        unique: true
+        required: true
     },
     serialNumber: {
         type: String,
