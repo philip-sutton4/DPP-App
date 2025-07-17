@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
-const configPath = path.resolve('D:\\dev\\dpp\\config.json');
+require('dotenv').config();
+const configPath = process.env.CONFIG_PATH;
 
 const config = require(configPath);
 

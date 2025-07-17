@@ -13,18 +13,17 @@ function qrCodeExists(gtin) {
   return fs.existsSync(filePath);
 }
 
-// New service function to handle ZIP creation
 function createZipForGTINs(gtins) {
   const archive = archiver('zip', { zlib: { level: 9 } });
   
-  const validGTINs = gtins.filter(gtin => qrCodeExists(gtin));  // Filter valid GTINs
+  const validGTINs = gtins.filter(gtin => qrCodeExists(gtin));
   
   validGTINs.forEach(gtin => {
     const filePath = getQRCodePath(gtin);
     archive.file(filePath, { name: `${gtin}.svg` });
   });
   
-  archive.finalize();  // Finalize the zip creation
+  archive.finalize();
   
   return archive;
 }
@@ -32,5 +31,5 @@ function createZipForGTINs(gtins) {
 module.exports = {
   getQRCodePath,
   qrCodeExists,
-  createZipForGTINs  // Expose the new method
+  createZipForGTINs
 };

@@ -1,12 +1,16 @@
-  const fs = require('fs');
-  const path = require('path');
-  const csv = require('csv-parser');
-  const QRCode = require('qrcode');
-  const PRODUCT = require('../models/product');
+const fs = require('fs');
+const path = require('path');
+const csv = require('csv-parser');
+const QRCode = require('qrcode');
+const PRODUCT = require('../models/product');
+require('dotenv').config();
+const configPath = process.env.CONFIG_PATH;
 
-  const outputDir = path.resolve('codes');
-  const htmlOutputDir = path.resolve('html');
-  const BASE_URL = 'http://127.0.0.1:5500/DPP-Admin-Backend/html'; // change to your base domain
+const config = require(configPath);
+
+const outputDir = path.resolve('codes');
+const htmlOutputDir = path.resolve('html');
+const BASE_URL = config.product_pages.base_url;
 
   if (!fs.existsSync(outputDir)) {
     fs.mkdirSync(outputDir, { recursive: true });
