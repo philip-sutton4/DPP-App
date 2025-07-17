@@ -5,16 +5,102 @@
   const PRODUCT = require('../models/product');
 
   const outputDir = path.resolve('codes');
-  const BASE_URL = 'https://example.com'; // change to your base domain
+  const htmlOutputDir = path.resolve('html');
+  const BASE_URL = 'http://127.0.0.1:5500/DPP-Admin-Backend/html'; // change to your base domain
 
   if (!fs.existsSync(outputDir)) {
     fs.mkdirSync(outputDir, { recursive: true });
   }
+  if (!fs.existsSync(htmlOutputDir)) {
+  fs.mkdirSync(htmlOutputDir, { recursive: true });
+}
 
-  // Build GS1 Digital Link: https://yourdomain.com/01/<GTIN>/21/<Serial>
   function buildGs1DigitalLink(gtin, serialNumber) {
     return `${BASE_URL}/01/${gtin}/21/${serialNumber}`;
   }
+
+function generateProductHtml(gtin, productData) {
+  let rows = '';
+
+  // Loop through the product data to dynamically create the rows for the HTML table
+  for (const [key, value] of Object.entries(productData)) {
+    if (value.includes(';')) {
+      const items = value.split(';');
+
+      items.forEach(item => {
+        const [subKey, subValue] = item.split(':');
+        if (subKey && subValue) {
+          rows += `
+            <tr>
+              <td class="label">${subKey.trim()}</td>
+              <td>${subValue.trim()}</td>
+            </tr>
+          `;
+        }
+      });
+    } else {
+      // If no semicolons, just display the key-value as is
+      rows += `
+        <tr>
+          <td class="label">${key}</td>
+          <td>${value}</td>
+        </tr>
+      `;
+    }
+  }
+
+  const htmlContent = `
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Digital Product Passport – ${gtin}</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #f4f4f4; color: #333; }
+      .passport { background: #fff; padding: 20px; max-width: 800px; margin: auto; box-shadow: 0 0 10px rgba(0,0,0,0.1); border-radius: 8px; }
+      h1, h2 { color: #00695c; }
+      .section { margin-bottom: 20px; }
+      table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+      table, th, td { border: 1px solid #ddd; }
+      th, td { padding: 10px; text-align: left; }
+      .label { font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <div class="passport">
+      <h1>Digital Product Passport</h1>
+      <h2>${gtin}</h2>
+
+      <div class="section">
+        <h3>📦 Product Information</h3>
+        <table>
+          ${rows} <!-- Inject dynamic rows here -->
+        </table>
+      </div>
+    </div>
+  </body>
+  </html>
+  `;
+  return htmlContent;
+}
+
+  // Write HTML file to disk
+  function writeHtmlFile(gtin, serialNumber, htmlContent) {
+  const folderPath = path.join(htmlOutputDir, '/01', gtin, '/21', serialNumber);  // Fix the folder path construction
+  const filePath = path.join(folderPath, 'index.html');  // Fix file path construction (removed extra brace)
+
+  // Create directory if it doesn't exist
+  if (!fs.existsSync(folderPath)) {
+    fs.mkdirSync(folderPath, { recursive: true });
+  }
+
+  // Write the HTML file
+  fs.writeFileSync(filePath, htmlContent);
+  console.log(`✅ HTML file saved: ${filePath}`);
+}
+
+
 
   async function writeToDb(gtinData) {
     try {
@@ -58,8 +144,17 @@
                 skippedCount++;
                 skippedGtins.push(gtin);
                 console.log(`⚠️ GTIN ${gtin} already exists in DB. Skipping QR generation.`);
-                continue; // Skip further processing if the record already exists
+                continue;
               }
+              
+              const productData = {};
+                for (const [key, value] of Object.entries(row)) {
+                  productData[key] = value;
+                }
+
+            // Generate HTML for each GTIN
+            const htmlContent = generateProductHtml(gtin, productData);
+            writeHtmlFile(gtin, serialNumber, htmlContent);
 
               const link = buildGs1DigitalLink(gtin, serialNumber);
 
