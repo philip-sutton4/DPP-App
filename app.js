@@ -4,6 +4,7 @@ const auth = require('./routes/auth');
 const uploadRoutes = require('./routes/uploads');
 const downloadRoutes = require('./routes/downloads');
 const downloadProducts = require('./routes/products');
+const downloadUsers = require('./routes/users');
 const cors = require('cors');
 
 const app = express();
@@ -21,6 +22,7 @@ app.use('/auth', auth);
 app.use('/uploads', uploadRoutes);
 app.use('/downloads', downloadRoutes);
 app.use('/products', downloadProducts);
+app.use('/users', downloadUsers);
 
 app.get("/", (req, res) => {
   res.send("Hello World!");

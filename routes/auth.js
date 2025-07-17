@@ -15,7 +15,7 @@ router.post('/register', async (req, res) => {
     // Check if the user already exists
     const userExists = await User.findOne({ email });
     if (userExists) {
-      return res.status(400).json({ msg: 'User already exists' });
+      return res.status(400).json({ msg: `User with email: ${email} already exists` });
     }
 
     const newUser = new User({ email, password });
