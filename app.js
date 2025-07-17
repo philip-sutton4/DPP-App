@@ -1,3 +1,6 @@
+require('dotenv').config({
+  path: `.env.${process.env.NODE_ENV}`
+});
 const express = require("express");
 const database = require('./config/database');
 const auth = require('./routes/auth');
@@ -5,15 +8,20 @@ const uploadRoutes = require('./routes/uploads');
 const downloadRoutes = require('./routes/downloads');
 const downloadProducts = require('./routes/products');
 const downloadUsers = require('./routes/users');
-const cors = require('cors');
+const configPath = process.env.CONFIG_PATH;
+const config = require(configPath);
 
 const app = express();
 app.use(express.json());
+
 database.connect();
+
 const port = 3000;
+
+const cors = require('cors');
 app.use(cors());
 app.use(cors({
-    origin: 'http://localhost:9000',
+    origin: config.cors.allowed_url,
     methods: ['GET', 'POST'],
     allowedHeaders: ['Content-Type', 'Authorization']
   }));
