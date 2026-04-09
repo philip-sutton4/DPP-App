@@ -16,7 +16,7 @@ app.use(express.json());
 
 database.connect();
 
-const port = 3000;
+const port = config.server.port || 3000;
 
 const cors = require('cors');
 app.use(cors());
