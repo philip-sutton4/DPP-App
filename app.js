@@ -19,11 +19,23 @@ database.connect();
 const port = config.server.port || 3000;
 
 const cors = require('cors');
+const allowedOrigins = [
+  'http://localhost:9000',
+  'http://localhost:8080',
+  'http://dpp-frontend:80'
+];
+
 app.use(cors({
-    origin: config.cors.allowed_url,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
-  }));
+  origin: function (origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS: ' + origin));
+    }
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
 
 app.use('/auth', auth);
 app.use('/uploads', uploadRoutes);
