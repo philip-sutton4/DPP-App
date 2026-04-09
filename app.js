@@ -19,10 +19,9 @@ database.connect();
 const port = config.server.port || 3000;
 
 const cors = require('cors');
-app.use(cors());
 app.use(cors({
     origin: config.cors.allowed_url,
-    methods: ['GET', 'POST'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
   }));
 
