@@ -2,10 +2,10 @@ services:
   dpp-backend:
     image: dpp-backend
     container_name: dpp-backend
-    ports:
-      - "8080:8080"
+    expose:
+      - "8080"
     environment:
       - NODE_ENV=prod
       - CONFIG_PATH=/app/config/config.prod.json
     volumes:
-      - /home/philip/dev/dpp/config.prod.json:/app/config/config.prod.json:ro
+      - /home/philip/dev/DPP/config.prod.json:/app/config/config.prod.json:ro
