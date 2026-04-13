@@ -1,7 +1,9 @@
+require('./telemetry');
 require('dotenv').config({
   path: `.env.${process.env.NODE_ENV}`
 });
 const express = require("express");
+const cors = require('cors');
 const database = require('./config/database');
 const auth = require('./routes/auth');
 const uploadRoutes = require('./routes/uploads');
@@ -13,6 +15,10 @@ const config = require(configPath);
 
 const app = express();
 app.use(express.json());
+
+if (process.env.NODE_ENV === 'local') {
+  app.use(cors());
+}
 
 database.connect();
 
