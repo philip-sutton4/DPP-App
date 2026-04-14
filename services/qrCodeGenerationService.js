@@ -1,3 +1,4 @@
+const { uploadCounter, skippedCounter, uploadDurationHistogram } = require('../telemetry');
 const fs = require('fs');
 const path = require('path');
 const csv = require('csv-parser');
@@ -131,6 +132,8 @@ function generateProductHtml(gtin, productData) {
     let skippedCount = 0;
     let skippedGtins = [];
 
+    const startTime = Date.now();
+
     return new Promise((resolve, reject) => {
       fs.createReadStream(filePath)
         .pipe(csv())
@@ -180,11 +183,20 @@ function generateProductHtml(gtin, productData) {
               await writeToDb(gtinData);
             }
 
+            const durationMs = Date.now() - startTime;
+
+            uploadCounter.add(gtinData.length, { status: 'success' });
+            skippedCounter.add(skippedCount);
+            uploadDurationHistogram.record(durationMs, {
+            file: path.basename(filePath),
+          });
+
             console.log(`✅ ${gtinData.length} GTIN(s) added`);
             console.log(`⚠️ ${skippedCount} GTIN(s) skipped`);
 
             resolve({ total: gtinData.length, skipped: skippedCount, skippedGtins: skippedGtins });
           } catch (err) {
+            uploadCounter.add(1, { status: 'error' });
             reject(err);
           }
         })
