@@ -2,8 +2,8 @@ const { MeterProvider, PeriodicExportingMetricReader } = require('@opentelemetry
 const { PrometheusExporter } = require('@opentelemetry/exporter-prometheus');
 const { metrics } = require('@opentelemetry/api');
 
-const exporter = new PrometheusExporter({ port: 9464, host: '0.0.0.0' }, () => {
-  console.log('Prometheus scrape endpoint: http://0.0.0.0:9464/metrics');
+const exporter = new PrometheusExporter({ port: 9464 }, () => {
+  console.log('Prometheus scrape endpoint: http://localhost:9464/metrics');
 });
 
 const meterProvider = new MeterProvider({
