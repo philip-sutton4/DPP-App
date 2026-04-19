@@ -5,6 +5,7 @@ require('dotenv').config({
 const express = require("express");
 const cors = require('cors');
 const database = require('./config/database');
+const health = require('./routes/health')
 const auth = require('./routes/auth');
 const uploadRoutes = require('./routes/uploads');
 const downloadRoutes = require('./routes/downloads');
@@ -24,6 +25,7 @@ database.connect();
 
 const port = config.server.port || 3000;
 
+app.use('/health', health);
 app.use('/auth', auth);
 app.use('/uploads', uploadRoutes);
 app.use('/downloads', downloadRoutes);
