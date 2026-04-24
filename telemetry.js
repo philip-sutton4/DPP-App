@@ -19,15 +19,10 @@ const uploadCounter = meter.createCounter('dpp_documents_uploaded_total', {
   description: 'Total number of CSV documents successfully uploaded and processed',
 });
 
-// Counter: skipped documents (already existing GTINs)
-const skippedCounter = meter.createCounter('dpp_documents_skipped_total', {
-  description: 'Total number of GTINs skipped because they already exist in the DB',
-});
-
 // Histogram: time spent processing each upload (in milliseconds)
 const uploadDurationHistogram = meter.createHistogram('dpp_upload_duration_ms', {
   description: 'Time taken to process a CSV upload in milliseconds',
   unit: 'ms',
 });
 
-module.exports = { uploadCounter, skippedCounter, uploadDurationHistogram };
+module.exports = { uploadCounter, uploadDurationHistogram };
