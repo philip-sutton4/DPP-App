@@ -25,4 +25,8 @@ const uploadDurationHistogram = meter.createHistogram('dpp_upload_duration_ms', 
   unit: 'ms',
 });
 
+uploadCounter.add(0, { status: 'success' });
+uploadCounter.add(0, { status: 'skipped' });
+uploadCounter.add(0, { status: 'error' });
+
 module.exports = { uploadCounter, uploadDurationHistogram };
