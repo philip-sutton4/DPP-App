@@ -1,4 +1,4 @@
-const { uploadCounter, skippedCounter, uploadDurationHistogram } = require('../telemetry');
+const { uploadCounter, uploadDurationHistogram } = require('../telemetry');
 const fs = require('fs');
 const path = require('path');
 const csv = require('csv-parser');
@@ -140,39 +140,44 @@ async function processCsv(filePath) {
             if (exists) {
               skippedCount++;
               skippedGtins.push(gtin);
-              skippedCounter.add(1);
+              uploadCounter.add(1, { status: 'skipped' });
               console.log(`⚠️ GTIN ${gtin} already exists in DB. Skipping QR generation.`);
               continue;
             }
 
             const gtinStart = Date.now();
 
-            const productData = {};
-            for (const [key, value] of Object.entries(row)) {
-              productData[key] = value;
+            try {
+              const productData = {};
+              for (const [key, value] of Object.entries(row)) {
+                productData[key] = value;
+              }
+
+              const htmlContent = generateProductHtml(gtin, productData);
+              writeHtmlFile(gtin, serialNumber, htmlContent);
+
+              const link = buildGs1DigitalLink(gtin, serialNumber);
+
+              gtinData.push({ gtin, serialNumber, expirationDate, batchNumber });
+
+              const outputPath = path.join(outputDir, `${gtin}.svg`);
+
+              await QRCode.toFile(outputPath, link, {
+                errorCorrectionLevel: 'M',
+                type: 'svg',
+                margin: 2,
+                width: 300,
+              });
+
+              const gtinDuration = Date.now() - gtinStart;
+              uploadCounter.add(1, { status: 'success' });
+              uploadDurationHistogram.record(gtinDuration);
+
+              console.log(`✅ GS1 Digital Link QR saved: ${outputPath}`);
+            } catch (gtinErr) {
+              uploadCounter.add(1, { status: 'error' });
+              console.error(`❌ Error processing GTIN ${gtin}:`, gtinErr);
             }
-
-            const htmlContent = generateProductHtml(gtin, productData);
-            writeHtmlFile(gtin, serialNumber, htmlContent);
-
-            const link = buildGs1DigitalLink(gtin, serialNumber);
-
-            gtinData.push({ gtin, serialNumber, expirationDate, batchNumber });
-
-            const outputPath = path.join(outputDir, `${gtin}.svg`);
-
-            await QRCode.toFile(outputPath, link, {
-              errorCorrectionLevel: 'M',
-              type: 'svg',
-              margin: 2,
-              width: 300,
-            });
-
-            const gtinDuration = Date.now() - gtinStart;
-            uploadCounter.add(1, { status: 'success' });
-            uploadDurationHistogram.record(gtinDuration);
-
-            console.log(`✅ GS1 Digital Link QR saved: ${outputPath}`);
           }
 
           if (gtinData.length > 0) {
@@ -184,7 +189,6 @@ async function processCsv(filePath) {
 
           resolve({ total: gtinData.length, skipped: skippedCount, skippedGtins: skippedGtins });
         } catch (err) {
-          uploadCounter.add(1, { status: 'error' });
           reject(err);
         }
       })
