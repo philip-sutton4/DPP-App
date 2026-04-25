@@ -29,4 +29,6 @@ uploadCounter.add(0, { status: 'success' });
 uploadCounter.add(0, { status: 'skipped' });
 uploadCounter.add(0, { status: 'error' });
 
+uploadDurationHistogram.record(0);
+
 module.exports = { uploadCounter, uploadDurationHistogram };

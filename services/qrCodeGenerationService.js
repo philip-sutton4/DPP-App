@@ -20,9 +20,24 @@ if (!fs.existsSync(htmlOutputDir)) {
   fs.mkdirSync(htmlOutputDir, { recursive: true });
 }
 
+// ── Validation ────────────────────────────────────────────────────────────────
+
+const REQUIRED_FIELDS = ['GTIN (01)', 'Batch Number (10)'];
+
+function validateRow(row) {
+  const missingFields = REQUIRED_FIELDS.filter(field => !row[field] || row[field].trim() === '');
+  if (missingFields.length > 0) {
+    throw new Error(`Missing required fields: ${missingFields.join(', ')}`);
+  }
+}
+
+// ── GS1 Digital Link ──────────────────────────────────────────────────────────
+
 function buildGs1DigitalLink(gtin, serialNumber) {
   return `${BASE_URL}/01/${gtin}/21/${serialNumber}`;
 }
+
+// ── HTML Generation ───────────────────────────────────────────────────────────
 
 function generateProductHtml(gtin, productData) {
   let rows = '';
@@ -52,7 +67,7 @@ function generateProductHtml(gtin, productData) {
     }
   }
 
-  const htmlContent = `
+  return `
   <!DOCTYPE html>
   <html lang="en">
   <head>
@@ -74,7 +89,6 @@ function generateProductHtml(gtin, productData) {
     <div class="passport">
       <h1>Digital Product Passport</h1>
       <h2>${gtin}</h2>
-
       <div class="section">
         <h3>📦 Product Information</h3>
         <table>
@@ -85,8 +99,9 @@ function generateProductHtml(gtin, productData) {
   </body>
   </html>
   `;
-  return htmlContent;
 }
+
+// ── File Operations ───────────────────────────────────────────────────────────
 
 function writeHtmlFile(gtin, serialNumber, htmlContent) {
   const folderPath = path.join(htmlOutputDir, '/01', gtin, '/21', serialNumber);
@@ -98,14 +113,34 @@ function writeHtmlFile(gtin, serialNumber, htmlContent) {
 
   fs.writeFileSync(filePath, htmlContent);
   console.log(`✅ HTML file saved: ${filePath}`);
+  return filePath;
 }
 
-async function writeToDb(gtinData) {
-  try {
-    await PRODUCT.insertMany(gtinData);
-  } catch (err) {
-    console.error('Error saving GTINs to MongoDB:', err);
+function removeHtmlFile(gtin, serialNumber) {
+  const folderPath = path.join(htmlOutputDir, '/01', gtin, '/21', serialNumber);
+  if (fs.existsSync(folderPath)) {
+    fs.rmSync(folderPath, { recursive: true, force: true });
+    console.log(`🗑️ HTML file removed for GTIN ${gtin}`);
   }
+}
+
+function removeQrFile(gtin) {
+  const outputPath = path.join(outputDir, `${gtin}.svg`);
+  if (fs.existsSync(outputPath)) {
+    fs.rmSync(outputPath, { force: true });
+    console.log(`🗑️ QR file removed for GTIN ${gtin}`);
+  }
+}
+
+// ── Database ──────────────────────────────────────────────────────────────────
+
+async function writeToDb(gtinRecord) {
+  await PRODUCT.create(gtinRecord);
+}
+
+async function removeFromDb(gtin) {
+  await PRODUCT.deleteOne({ gtin });
+  console.log(`🗑️ DB record removed for GTIN ${gtin}`);
 }
 
 async function checkIfGtinExists(gtin) {
@@ -118,11 +153,74 @@ async function checkIfGtinExists(gtin) {
   }
 }
 
+// ── Per-GTIN Processing ───────────────────────────────────────────────────────
+
+async function processGtin(row) {
+  // 1. Validate required fields
+  validateRow(row);
+
+  const gtin = row['GTIN (01)'];
+  const expirationDate = row['Expiration Date (17)'] || 'noexpdate';
+  const batchNumber = row['Batch Number (10)'];
+  const serialNumber = row['Serial Number (21)'] || 'noSerial';
+
+  // 2. Check for duplicates
+  const exists = await checkIfGtinExists(gtin);
+  if (exists) {
+    console.log(`⚠️ GTIN ${gtin} already exists in DB. Skipping.`);
+    return 'skipped';
+  }
+
+  // 3. Write DB record first
+  await writeToDb({ gtin, serialNumber, expirationDate, batchNumber });
+  console.log(`✅ DB record saved for GTIN ${gtin}`);
+
+  let htmlFilePath = null;
+  let qrGenerated = false;
+
+  try {
+    // 4. Generate HTML
+    const productData = {};
+    for (const [key, value] of Object.entries(row)) {
+      productData[key] = value;
+    }
+    const htmlContent = generateProductHtml(gtin, productData);
+    htmlFilePath = writeHtmlFile(gtin, serialNumber, htmlContent);
+
+    // 5. Generate QR code
+    const link = buildGs1DigitalLink(gtin, serialNumber);
+    const qrFilePath = path.join(outputDir, `${gtin}.svg`);
+    await QRCode.toFile(qrFilePath, link, {
+      errorCorrectionLevel: 'M',
+      type: 'svg',
+      margin: 2,
+      width: 300,
+    });
+    qrGenerated = true;
+
+    console.log(`✅ GS1 Digital Link QR saved: ${qrFilePath}`);
+    return 'success';
+
+  } catch (fileErr) {
+    // 6. Rollback — remove any files that were generated and the DB record
+    console.error(`❌ File generation failed for GTIN ${gtin}:`, fileErr);
+
+    if (htmlFilePath) removeHtmlFile(gtin, serialNumber);
+    if (qrGenerated) removeQrFile(gtin);
+    await removeFromDb(gtin);
+
+    return 'error';
+  }
+}
+
+// ── Main CSV Processor ────────────────────────────────────────────────────────
+
 async function processCsv(filePath) {
   const results = [];
-  const gtinData = [];
+  const skippedGtins = [];
+  let successCount = 0;
   let skippedCount = 0;
-  let skippedGtins = [];
+  let errorCount = 0;
 
   return new Promise((resolve, reject) => {
     fs.createReadStream(filePath)
@@ -131,63 +229,38 @@ async function processCsv(filePath) {
       .on('end', async () => {
         try {
           for (const row of results) {
-            const gtin = row['GTIN (01)'];
-            const expirationDate = row['Expiration Date (17)'] || 'noexpdate';
-            const batchNumber = row['Batch Number (10)'];
-            const serialNumber = row['Serial Number (21)'] || 'noSerial';
-
-            const exists = await checkIfGtinExists(gtin);
-            if (exists) {
-              skippedCount++;
-              skippedGtins.push(gtin);
-              uploadCounter.add(1, { status: 'skipped' });
-              console.log(`⚠️ GTIN ${gtin} already exists in DB. Skipping QR generation.`);
-              continue;
-            }
-
+            const gtin = row['GTIN (01)'] || 'unknown';
             const gtinStart = Date.now();
 
             try {
-              const productData = {};
-              for (const [key, value] of Object.entries(row)) {
-                productData[key] = value;
+              const status = await processGtin(row);
+              const gtinDuration = Date.now() - gtinStart;
+
+              uploadCounter.add(1, { status });
+
+              if (status === 'success') {
+                uploadDurationHistogram.record(gtinDuration);
+                successCount++;
+              } else if (status === 'skipped') {
+                skippedCount++;
+                skippedGtins.push(gtin);
+              } else {
+                errorCount++;
               }
 
-              const htmlContent = generateProductHtml(gtin, productData);
-              writeHtmlFile(gtin, serialNumber, htmlContent);
-
-              const link = buildGs1DigitalLink(gtin, serialNumber);
-
-              gtinData.push({ gtin, serialNumber, expirationDate, batchNumber });
-
-              const outputPath = path.join(outputDir, `${gtin}.svg`);
-
-              await QRCode.toFile(outputPath, link, {
-                errorCorrectionLevel: 'M',
-                type: 'svg',
-                margin: 2,
-                width: 300,
-              });
-
-              const gtinDuration = Date.now() - gtinStart;
-              uploadCounter.add(1, { status: 'success' });
-              uploadDurationHistogram.record(gtinDuration);
-
-              console.log(`✅ GS1 Digital Link QR saved: ${outputPath}`);
             } catch (gtinErr) {
+              // Validation errors or unexpected errors
               uploadCounter.add(1, { status: 'error' });
-              console.error(`❌ Error processing GTIN ${gtin}:`, gtinErr);
+              errorCount++;
+              console.error(`❌ Error processing GTIN ${gtin}:`, gtinErr.message);
             }
           }
 
-          if (gtinData.length > 0) {
-            await writeToDb(gtinData);
-          }
-
-          console.log(`✅ ${gtinData.length} GTIN(s) added`);
+          console.log(`✅ ${successCount} GTIN(s) added`);
           console.log(`⚠️ ${skippedCount} GTIN(s) skipped`);
+          console.log(`❌ ${errorCount} GTIN(s) failed`);
 
-          resolve({ total: gtinData.length, skipped: skippedCount, skippedGtins: skippedGtins });
+          resolve({ total: successCount, skipped: skippedCount, errors: errorCount, skippedGtins });
         } catch (err) {
           reject(err);
         }
