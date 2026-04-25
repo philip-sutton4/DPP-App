@@ -1,6 +1,17 @@
 const { MeterProvider, PeriodicExportingMetricReader } = require('@opentelemetry/sdk-metrics');
 const { PrometheusExporter } = require('@opentelemetry/exporter-prometheus');
 const { metrics } = require('@opentelemetry/api');
+const { MongooseInstrumentation } = require('@opentelemetry/instrumentation-mongoose');
+const { NodeSDK } = require('@opentelemetry/sdk-node');
+
+const sdk = new NodeSDK({
+  metricReader: exporter,
+  instrumentations: [
+    new MongooseInstrumentation(),
+  ],
+});
+
+sdk.start();
 
 const exporter = new PrometheusExporter({ port: 9464 }, () => {
   console.log('Prometheus scrape endpoint: http://localhost:9464/metrics');
