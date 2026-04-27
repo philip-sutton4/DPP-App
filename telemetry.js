@@ -1,6 +1,17 @@
 const { MeterProvider, PeriodicExportingMetricReader } = require('@opentelemetry/sdk-metrics');
 const { PrometheusExporter } = require('@opentelemetry/exporter-prometheus');
 const { metrics } = require('@opentelemetry/api');
+const { MongooseInstrumentation } = require('@opentelemetry/instrumentation-mongoose');
+const { NodeSDK } = require('@opentelemetry/sdk-node');
+
+const sdk = new NodeSDK({
+  metricReader: exporter,
+  instrumentations: [
+    new MongooseInstrumentation(),
+  ],
+});
+
+sdk.start();
 
 const exporter = new PrometheusExporter({ port: 9464 }, () => {
   console.log('Prometheus scrape endpoint: http://localhost:9464/metrics');
@@ -28,5 +39,7 @@ const uploadDurationHistogram = meter.createHistogram('dpp_upload_duration_ms', 
 uploadCounter.add(0, { status: 'success' });
 uploadCounter.add(0, { status: 'skipped' });
 uploadCounter.add(0, { status: 'error' });
+
+uploadDurationHistogram.record(0);
 
 module.exports = { uploadCounter, uploadDurationHistogram };
