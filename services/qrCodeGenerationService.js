@@ -159,7 +159,7 @@ async function checkIfGtinExists(gtin) {
 async function processGtin(row) {
   const gtin = row['GTIN (01)'] || 'unknown';
 
-  return tracer.startActiveSpan(`processGtin ${gtin}`, async (span) => {
+  return tracer.startActiveSpan(`processGtin`, async (span) => {
     try {
       // 1. Validate required fields
       validateRow(row);
