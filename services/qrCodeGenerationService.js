@@ -1,9 +1,10 @@
-const { uploadCounter, uploadDurationHistogram } = require('../telemetry');
+const { uploadCounter, uploadDurationHistogram, tracer } = require('../telemetry');
 const fs = require('fs');
 const path = require('path');
 const csv = require('csv-parser');
 const QRCode = require('qrcode');
 const PRODUCT = require('../models/product');
+const { SpanStatusCode } = require('@opentelemetry/api');
 require('dotenv').config();
 const configPath = process.env.CONFIG_PATH;
 
@@ -156,61 +157,89 @@ async function checkIfGtinExists(gtin) {
 // ── Per-GTIN Processing ───────────────────────────────────────────────────────
 
 async function processGtin(row) {
-  // 1. Validate required fields
-  validateRow(row);
+  const gtin = row['GTIN (01)'] || 'unknown';
 
-  const gtin = row['GTIN (01)'];
-  const expirationDate = row['Expiration Date (17)'] || 'noexpdate';
-  const batchNumber = row['Batch Number (10)'];
-  const serialNumber = row['Serial Number (21)'] || 'noSerial';
+  return tracer.startActiveSpan(`processGtin ${gtin}`, async (span) => {
+    try {
+      // 1. Validate required fields
+      validateRow(row);
 
-  // 2. Check for duplicates
-  const exists = await checkIfGtinExists(gtin);
-  if (exists) {
-    console.log(`⚠️ GTIN ${gtin} already exists in DB. Skipping.`);
-    return 'skipped';
-  }
+      const expirationDate = row['Expiration Date (17)'] || 'noexpdate';
+      const batchNumber = row['Batch Number (10)'];
+      const serialNumber = row['Serial Number (21)'] || 'noSerial';
 
-  // 3. Write DB record first
-  await writeToDb({ gtin, serialNumber, expirationDate, batchNumber });
-  console.log(`✅ DB record saved for GTIN ${gtin}`);
+      span.setAttributes({
+        'gtin': gtin,
+        'gtin.batch': batchNumber,
+        'gtin.serial': serialNumber,
+        'gtin.expiration': expirationDate,
+      });
 
-  let htmlFilePath = null;
-  let qrGenerated = false;
+      // 2. Check for duplicates
+      const exists = await checkIfGtinExists(gtin);
+      if (exists) {
+        console.log(`⚠️ GTIN ${gtin} already exists in DB. Skipping.`);
+        span.setAttributes({ 'gtin.status': 'skipped' });
+        span.end();
+        return 'skipped';
+      }
 
-  try {
-    // 4. Generate HTML
-    const productData = {};
-    for (const [key, value] of Object.entries(row)) {
-      productData[key] = value;
+      // 3. Write DB record first
+      await writeToDb({ gtin, serialNumber, expirationDate, batchNumber });
+      console.log(`✅ DB record saved for GTIN ${gtin}`);
+
+      let htmlFilePath = null;
+      let qrGenerated = false;
+
+      try {
+        // 4. Generate HTML
+        const productData = {};
+        for (const [key, value] of Object.entries(row)) {
+          productData[key] = value;
+        }
+        const htmlContent = generateProductHtml(gtin, productData);
+        htmlFilePath = writeHtmlFile(gtin, serialNumber, htmlContent);
+
+        // 5. Generate QR code
+        const link = buildGs1DigitalLink(gtin, serialNumber);
+        const qrFilePath = path.join(outputDir, `${gtin}.svg`);
+        await QRCode.toFile(qrFilePath, link, {
+          errorCorrectionLevel: 'M',
+          type: 'svg',
+          margin: 2,
+          width: 300,
+        });
+        qrGenerated = true;
+
+        console.log(`✅ GS1 Digital Link QR saved: ${qrFilePath}`);
+        span.setAttributes({ 'gtin.status': 'success' });
+        span.end();
+        return 'success';
+
+      } catch (fileErr) {
+        // 6. Rollback — remove any files that were generated and the DB record
+        console.error(`❌ File generation failed for GTIN ${gtin}:`, fileErr);
+
+        if (htmlFilePath) removeHtmlFile(gtin, serialNumber);
+        if (qrGenerated) removeQrFile(gtin);
+        await removeFromDb(gtin);
+
+        span.recordException(fileErr);
+        span.setStatus({ code: SpanStatusCode.ERROR, message: fileErr.message });
+        span.setAttributes({ 'gtin.status': 'error', 'gtin.error': 'file_generation_failed' });
+        span.end();
+        return 'error';
+      }
+
+    } catch (err) {
+      // Validation or unexpected errors
+      span.recordException(err);
+      span.setStatus({ code: SpanStatusCode.ERROR, message: err.message });
+      span.setAttributes({ 'gtin.status': 'error', 'gtin.error': 'validation_failed' });
+      span.end();
+      throw err; // rethrow so processCsv catch handles it
     }
-    const htmlContent = generateProductHtml(gtin, productData);
-    htmlFilePath = writeHtmlFile(gtin, serialNumber, htmlContent);
-
-    // 5. Generate QR code
-    const link = buildGs1DigitalLink(gtin, serialNumber);
-    const qrFilePath = path.join(outputDir, `${gtin}.svg`);
-    await QRCode.toFile(qrFilePath, link, {
-      errorCorrectionLevel: 'M',
-      type: 'svg',
-      margin: 2,
-      width: 300,
-    });
-    qrGenerated = true;
-
-    console.log(`✅ GS1 Digital Link QR saved: ${qrFilePath}`);
-    return 'success';
-
-  } catch (fileErr) {
-    // 6. Rollback — remove any files that were generated and the DB record
-    console.error(`❌ File generation failed for GTIN ${gtin}:`, fileErr);
-
-    if (htmlFilePath) removeHtmlFile(gtin, serialNumber);
-    if (qrGenerated) removeQrFile(gtin);
-    await removeFromDb(gtin);
-
-    return 'error';
-  }
+  });
 }
 
 // ── Main CSV Processor ────────────────────────────────────────────────────────

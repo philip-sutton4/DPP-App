@@ -6,6 +6,7 @@ const { MongooseInstrumentation } = require('@opentelemetry/instrumentation-mong
 const { HttpInstrumentation } = require('@opentelemetry/instrumentation-http');
 const { ExpressInstrumentation } = require('@opentelemetry/instrumentation-express');
 const { metrics } = require('@opentelemetry/api');
+const { trace } = require('@opentelemetry/api');
 
 const prometheusExporter = new PrometheusExporter({ port: 9464, host: '0.0.0.0' }, () => {
   console.log('Prometheus scrape endpoint: http://0.0.0.0:9464/metrics');
@@ -27,6 +28,8 @@ const sdk = new NodeSDK({
 
 sdk.start();
 
+const tracer = trace.getTracer('dpp-admin-backend', '1.0.0');
+
 const meter = metrics.getMeter('dpp-admin-backend', '1.0.0');
 
 // Initialize counters
@@ -44,4 +47,4 @@ const uploadDurationHistogram = meter.createHistogram('dpp_upload_duration_ms', 
 
 uploadDurationHistogram.record(0);
 
-module.exports = { uploadCounter, uploadDurationHistogram };
+module.exports = { uploadCounter, uploadDurationHistogram, tracer };
