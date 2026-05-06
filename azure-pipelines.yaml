@@ -8,14 +8,15 @@ trigger:
       - frontend/*
       - backend/*
 
+pool:
+  vmImage: ubuntu-latest
+
 variables:
   branchName: $[ replace(variables['Build.SourceBranch'], 'refs/heads/', '') ]
   safeBranch: $[ replace(variables['branchName'], '/', '-') ]
 
 stages:
   - stage: DetectChanges
-    pool:
-      vmImage: ubuntu-latest
     jobs:
       - job: Detect
         steps:
@@ -40,8 +41,6 @@ stages:
   - stage: BuildFrontend
     dependsOn: DetectChanges
     condition: eq(dependencies.DetectChanges.outputs['Detect.setFlags.buildFrontend'], 'true')
-    pool:
-      vmImage: ubuntu-latest
     jobs:
       - job: Build
         steps:
@@ -60,8 +59,6 @@ stages:
   - stage: BuildBackend
     dependsOn: DetectChanges
     condition: eq(dependencies.DetectChanges.outputs['Detect.setFlags.buildBackend'], 'true')
-    pool:
-      vmImage: ubuntu-latest
     jobs:
       - job: Build
         steps:
