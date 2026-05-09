@@ -17,9 +17,15 @@ variables:
 
 stages:
   - stage: DetectChanges
+    pool:
+      vmImage: ubuntu-latest
     jobs:
       - job: Detect
         steps:
+          - checkout: self
+            fetchDepth: 0
+            persistCredentials: true
+
           - script: |
               git fetch origin main
 
