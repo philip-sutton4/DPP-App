@@ -19,7 +19,6 @@
 
 <script>
 import { Notify } from 'quasar'
-import { API_URL } from 'src/config/api'
 export default {
   methods: {
     test(response) {
