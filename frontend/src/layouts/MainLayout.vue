@@ -81,6 +81,12 @@ const linksList = [
     caption: 'User administration',
     icon: 'person',
     to: '/users'
+  },
+  {
+    title: 'Test',
+    caption: 'Test PR',
+    icon: 'test_tube',
+    to: '/test'
   }
 ]
 
