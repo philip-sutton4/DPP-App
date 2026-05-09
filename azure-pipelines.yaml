@@ -17,17 +17,18 @@ variables:
 
 stages:
   - stage: DetectChanges
+    pool:
+      vmImage: ubuntu-latest
     jobs:
       - job: Detect
         steps:
           - checkout: self
             fetchDepth: 0
+            persistCredentials: true
 
           - script: |
-              # Fetch main using the built-in pipeline token
-              git fetch origin main:main 2>/dev/null || git fetch origin main
+              git fetch origin main
 
-              # Diff against where this branch diverged from main
               CHANGED=$(git diff --name-only origin/main...HEAD)
 
               echo "Changed files: $CHANGED"
