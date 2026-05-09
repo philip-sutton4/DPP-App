@@ -20,8 +20,16 @@ stages:
     jobs:
       - job: Detect
         steps:
+          - checkout: self
+            fetchDepth: 0
+
           - script: |
-              CHANGED=$(git diff --name-only HEAD~1 HEAD)
+              # Fetch main using the built-in pipeline token
+              git fetch origin main:main 2>/dev/null || git fetch origin main
+
+              # Diff against where this branch diverged from main
+              CHANGED=$(git diff --name-only origin/main...HEAD)
+
               echo "Changed files: $CHANGED"
 
               if echo "$CHANGED" | grep -q "^frontend/"; then
