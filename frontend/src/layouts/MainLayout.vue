@@ -86,7 +86,7 @@ const linksList = [
     title: 'Test',
     caption: 'Test PR',
     icon: 'test_tube',
-    to: '/test'
+    to: '/test1'
   }
 ]
 
