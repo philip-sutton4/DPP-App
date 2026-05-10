@@ -58,7 +58,7 @@ stages:
             inputs:
               command: buildAndPush
               containerRegistry: dockerhub
-              repository: your-username/dpp-frontend
+              repository: philipsutton/dpp-frontend
               dockerfile: frontend/Dockerfile
               buildContext: frontend
               tags: |
@@ -76,7 +76,7 @@ stages:
             inputs:
               command: buildAndPush
               containerRegistry: dockerhub
-              repository: your-username/dpp-backend
+              repository: philipsutton/dpp-backend
               dockerfile: backend/Dockerfile
               buildContext: backend
               tags: |
