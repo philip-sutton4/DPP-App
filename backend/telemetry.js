@@ -29,7 +29,6 @@ const sdk = new NodeSDK({
 sdk.start();
 
 const tracer = trace.getTracer('dpp-admin-backend', '1.0.0');
-
 const meter = metrics.getMeter('dpp-admin-backend', '1.0.0');
 
 // Initialize counters
