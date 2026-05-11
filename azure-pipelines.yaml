@@ -8,6 +8,8 @@ trigger:
       - frontend/*
       - backend/*
 
+pr: none
+
 pool:
   vmImage: ubuntu-latest
 
@@ -27,10 +29,17 @@ stages:
             persistCredentials: true
 
           - script: |
+              # Always build all services on main
+              if [ "$(Build.SourceBranch)" = "refs/heads/main" ]; then
+                echo "==> On main branch, building all services..."
+                echo "##vso[task.setvariable variable=buildFrontend;isOutput=true]true"
+                echo "##vso[task.setvariable variable=buildBackend;isOutput=true]true"
+                exit 0
+              fi
+
               git fetch origin main
 
               CHANGED=$(git diff --name-only origin/main...HEAD)
-
               echo "Changed files: $CHANGED"
 
               if echo "$CHANGED" | grep -q "^frontend/"; then
