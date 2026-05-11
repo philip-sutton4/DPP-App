@@ -81,6 +81,12 @@ const linksList = [
     caption: 'User administration',
     icon: 'person',
     to: '/users'
+  },
+  {
+    title: 'Settings',
+    caption: 'Application settings',
+    icon: 'settings',
+    to: '/settings'
   }
 ]
 
