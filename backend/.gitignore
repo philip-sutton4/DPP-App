@@ -2,3 +2,5 @@ codes/
 node_modules/
 uploads/
 html/
+backend/.env.local
+backend/.env.prod
