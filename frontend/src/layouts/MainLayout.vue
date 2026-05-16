@@ -87,12 +87,6 @@ const linksList = [
     caption: 'Application settings',
     icon: 'settings',
     to: '/settings'
-  },
-  {
-    title: 'Access rights',
-    caption: 'Manage access rights',
-    icon: 'security',
-    to: '/access-rights'
   }
 ]
 
