@@ -19,7 +19,13 @@
 
 <script>
 import { Notify } from 'quasar'
+import { API_URL } from 'src/config/api.js'
 export default {
+  data() {
+      return {
+        API_URL
+      }
+    },
   methods: {
     test(response) {
       const xhrResponse = response?.xhr?.responseText;
